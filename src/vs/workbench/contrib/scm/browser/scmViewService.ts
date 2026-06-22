@@ -405,6 +405,18 @@ export class SCMViewService implements ISCMViewService {
 					this.didSelectRepository = true;
 				}
 			}
+		} else if (this.previousState && this.didFinishLoadingRepositories.get()) {
+			// A repository can be opened after the initial loading window has closed,
+			// for example a Git worktree that the Git extension discovers and opens
+			// asynchronously. Honor the persisted selection so that a repository which
+			// was hidden in the previous session is not made visible again on restart.
+			const index = this.previousState.all.indexOf(getProviderStorageKey(repository.provider));
+
+			if (index !== -1 && this.previousState.visible.indexOf(index) === -1) {
+				this.insertRepositoryView(this._repositories, repositoryView);
+				this._onDidChangeRepositories.fire({ added: Iterable.empty(), removed: Iterable.empty() });
+				return;
+			}
 		}
 
 		if (this.selectionModeConfig.get() === ISCMRepositorySelectionMode.Multiple || !this._repositories.find(r => r.selectionIndex !== -1)) {
