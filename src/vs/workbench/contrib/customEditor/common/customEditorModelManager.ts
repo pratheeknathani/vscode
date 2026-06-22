@@ -63,6 +63,17 @@ export class CustomEditorModelManager implements ICustomEditorModelManager {
 		}
 
 		this._references.set(key, { viewType, model, counter: 0 });
+
+		// If the model fails to load (for example because the underlying file was
+		// deleted), remove the cached entry so that a later attempt to open the
+		// same resource is not stuck with the rejected promise.
+		model.catch(() => {
+			const entry = this._references.get(key);
+			if (entry && entry.model === model) {
+				this._references.delete(key);
+			}
+		});
+
 		return this.tryRetain(resource, viewType)!;
 	}
 
