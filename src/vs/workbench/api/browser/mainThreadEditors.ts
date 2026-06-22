@@ -176,12 +176,22 @@ export class MainThreadTextEditors implements MainThreadTextEditorsShape {
 			// and modified resources.
 			const diffAlgorithm = this._configurationService.getValue<DiffAlgorithmName>('diffEditor.diffAlgorithm');
 			const quickDiffModelRef = this._quickDiffModelService.createQuickDiffModelReference(editorModel.modified.uri, { algorithm: diffAlgorithm });
-			if (!quickDiffModelRef) {
-				return constObservable(undefined);
+
+			// The modified resource may not be backed by a text file model (ex: a diff editor
+			// opened by a third-party extension where the modified resource is not a `file`
+			// resource). In that case we cannot compute quick diff information from secondary
+			// providers, but we can still provide the primary diff information from the diff
+			// editor so that consumers (ex: git blame decorations) work regardless of how the
+			// diff editor was opened.
+			if (quickDiffModelRef) {
+				toDispose.push(quickDiffModelRef);
 			}
 
-			toDispose.push(quickDiffModelRef);
-			return observableFromEvent(Event.any(quickDiffModelRef.object.onDidChange, diffEditor.onDidUpdateDiff), () => {
+			const onDidChange = quickDiffModelRef
+				? Event.any(quickDiffModelRef.object.onDidChange, diffEditor.onDidUpdateDiff)
+				: diffEditor.onDidUpdateDiff;
+
+			return observableFromEvent(onDidChange, () => {
 				const diffChanges = diffEditor.getDiffComputationResult()?.changes2 ?? [];
 				const diffInformation = [{
 					original: editorModel.original.uri,
@@ -190,13 +200,15 @@ export class MainThreadTextEditors implements MainThreadTextEditorsShape {
 				}];
 
 				// Add quick diff information from secondary/contributed providers
-				const quickDiffInformation = quickDiffModelRef.object.getQuickDiffResults()
-					.filter(result => result.providerKind !== 'primary')
-					.map(result => ({
-						original: result.original,
-						modified: result.modified,
-						changes: result.changes2
-					}));
+				const quickDiffInformation = quickDiffModelRef
+					? quickDiffModelRef.object.getQuickDiffResults()
+						.filter(result => result.providerKind !== 'primary')
+						.map(result => ({
+							original: result.original,
+							modified: result.modified,
+							changes: result.changes2
+						}))
+					: [];
 
 				// Combine diff and quick diff information
 				return diffInformation.concat(quickDiffInformation);
