@@ -477,6 +477,22 @@
 .monaco-action-bar .action-item .single-terminal-tab {
 	display: flex !important;
 	align-items: center;
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+/* Allow the label to shrink within the panel header so a long title (eg. one
+   using ${progress} or ${shellPromptInput}) truncates instead of overflowing
+   when the panel is narrow, such as when it's moved to the side */
+.monaco-action-bar .action-item:has(> .single-terminal-tab) {
+	min-width: 0;
+	overflow: hidden;
+}
+
+.monaco-action-bar .action-item .single-terminal-tab .codicon {
+	flex-shrink: 0;
 }
 
 .monaco-action-bar .action-item .single-terminal-tab .codicon:first-child {
